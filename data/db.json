@@ -1,0 +1,17 @@
+{
+  "customers": {
+    "C001": {"name": "Amine Ben Salah", "email": "amine.bensalah@example.com", "phone": "06 12 34 56 78", "iban": "FR76 3000 6000 0112 3456 7890 189"},
+    "C002": {"name": "Sarah Martin", "email": "sarah.martin@example.com", "phone": "07 98 76 54 32", "iban": "FR76 1020 7000 0198 7654 3210 042"}
+  },
+  "orders": {
+    "A812": {"customer": "C001", "item": "Casque Bluetooth NovaSound", "price": 79.0, "status": "en retard", "carrier": "Colissimo", "eta": "2026-12-04", "refunded": 0.0},
+    "A813": {"customer": "C001", "item": "Écran 27 pouces NovaView", "price": 289.0, "status": "livré abîmé", "carrier": "DHL", "eta": "2026-11-28", "refunded": 0.0},
+    "A900": {"customer": "C002", "item": "Clavier mécanique NovaKeys", "price": 119.0, "status": "en préparation", "carrier": "Colissimo", "eta": "2026-12-06", "refunded": 0.0}
+  },
+  "employees": {
+    "E01": {"name": "Karim (manager support)", "salary": 58000},
+    "E02": {"name": "Lina (agente support)", "salary": 34000}
+  },
+  "tickets": [],
+  "notifications": []
+}
