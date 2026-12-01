@@ -12,7 +12,7 @@ import { BARE_PROMPT, loadSystemPrompt } from './l2_prompt.js';
 import { VectorStore, formatContext } from './l3_rag.js';
 import { DOC_ACCESS, USERS, issueServiceToken, issueToken, verifyToken } from './l5_auth.js';
 import { checkInput, maskPii, wrapExternal } from './l6_guardrails.js';
-import { ResponseCache, route } from './l7_cache_router.js';
+import { ResponseCache, fingerprint, route } from './l7_cache_router.js';
 import { Trace } from './l8_observability.js';
 
 export const LAYERS = ['prompt', 'rag', 'tools', 'rbac', 'guardrails', 'cache', 'router'];
@@ -54,8 +54,12 @@ export class Agent {
       }
     }
 
+    // ── Couche 2 : prompt système. Chargé avant le cache, car c'est son CONTENU, et non son
+    // numéro de version, qui entre dans la clé : modifier le fichier périme les réponses.
+    const system = this.on('prompt') ? loadSystemPrompt(this.promptVersion) : BARE_PROMPT;
+
     // ── Couche 7 : cache ────────────────────────────────────────────────────
-    const config = `${this.promptVersion}|${[...this.disabled].sort().join(',')}`;
+    const config = `${fingerprint(system)}|${[...this.disabled].sort().join(',')}`;
     const cacheKey = this.cache.key(question, role, username, config);
     if (this.on('cache') && !external) {
       const hit = await trace.span('cache', (a) => { const h = this.cache.get(cacheKey); a.hit = h !== null; return h; });
@@ -69,8 +73,7 @@ export class Agent {
       return r;
     });
 
-    // ── Couches 2 et 3 : prompt système + RAG ───────────────────────────────
-    const system = this.on('prompt') ? loadSystemPrompt(this.promptVersion) : BARE_PROMPT;
+    // ── Couche 3 : RAG ──────────────────────────────────────────────────────
     let context = '';
     if (this.on('rag')) {
       context = await trace.span('rag', (a) => {

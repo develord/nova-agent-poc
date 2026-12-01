@@ -8,6 +8,7 @@ Routeur : un petit modèle bon marché pour le facile, le grand modèle pour le
 difficile. Ici, une heuristique transparente ; en production on peut utiliser
 un petit modèle classifieur, puis mesurer avec les evals.
 """
+import hashlib
 import re
 import time
 
@@ -18,6 +19,12 @@ from .l3_rag import normalize
 PERSONAL = re.compile(r"\b(ma|mon|mes|commande|colis|rembours|[a-z]\d{3})\b")
 
 
+def fingerprint(text: str) -> str:
+    """Empreinte courte d'un texte. Sert à mettre le contenu du prompt système dans la clé de
+    cache : un prompt modifié sans changer de numéro de version ne sert plus d'anciennes réponses."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
 class ResponseCache:
     def __init__(self, ttl: int = CACHE_TTL_SECONDS):
         self.ttl = ttl
@@ -25,7 +32,7 @@ class ResponseCache:
         self.hits = self.misses = 0
 
     def key(self, question: str, role: str, user: str, config: str = "") -> str:
-        """`config` = empreinte de ce qui produit la réponse (version du prompt, couches
+        """`config` = empreinte de ce qui produit la réponse (contenu du prompt, couches
         actives). Sans elle, changer le prompt continuerait de servir les anciennes réponses."""
         q = " ".join(normalize(question).split()).strip(" ?!.")
         scope = user if PERSONAL.search(normalize(question)) else role

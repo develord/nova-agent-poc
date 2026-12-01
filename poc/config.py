@@ -1,5 +1,6 @@
 """Configuration centrale de la POC. Tout réglage pédagogique est ici."""
 import os
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -7,6 +8,33 @@ DATA = ROOT / "data"
 DOCS = DATA / "docs"
 PROMPTS = ROOT / "prompts"
 TRACES = ROOT / "traces"
+
+
+def _load_local_settings() -> None:
+    """Réglages locaux lus au démarrage, si ces fichiers existent à la racine du dépôt
+    (tous deux ignorés par git, ne les commite jamais) :
+      .env        des lignes NOM=valeur (ANTHROPIC_API_KEY, POC_BACKEND, POC_PROMPT…)
+      claude.txt  la clé Anthropic seule ; une ligne de note à côté est tolérée
+    Une variable déjà présente dans l'environnement l'emporte toujours, et .env passe
+    avant claude.txt. POC_ENV_FILE et POC_KEY_FILE déplacent ces fichiers (tests)."""
+    def read(path) -> str:
+        try:
+            return Path(path).read_text(encoding="utf-8-sig")
+        except OSError:
+            return ""
+
+    for line in read(os.getenv("POC_ENV_FILE", ROOT / ".env")).splitlines():
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*(.*?)\s*$", line)
+        if m:
+            os.environ.setdefault(m.group(1), re.sub(r"^(['\"])(.*)\1$", r"\2", m.group(2)))
+    text = read(os.getenv("POC_KEY_FILE", ROOT / "claude.txt")).strip()
+    found = re.search(r"sk-ant-[\w-]+", text)
+    key = found.group(0) if found else (text if text and not re.search(r"\s", text) else None)
+    if key:
+        os.environ.setdefault("ANTHROPIC_API_KEY", key)
+
+
+_load_local_settings()
 
 # --- Couche 1 : modèles -------------------------------------------------------
 # "mock" = LLM simulé, déterministe, gratuit, sans réseau (pour apprendre).

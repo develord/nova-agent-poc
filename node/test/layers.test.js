@@ -1,10 +1,13 @@
 // Tests unitaires, une couche à la fois.  npm test
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { Agent } from '../src/agent.js';
-import { MODEL_BIG, MODEL_SMALL } from '../src/config.js';
+import { MODEL_BIG, MODEL_SMALL, PROMPTS } from '../src/config.js';
 import { MockLLM } from '../src/l1_llm.js';
-import { VectorStore, split } from '../src/l3_rag.js';
+import { VectorStore, parseDoc, split } from '../src/l3_rag.js';
 import { withMCP } from '../src/l4_mcp_client.js';
 import { DOC_ACCESS, canCall, issueToken, verifyToken } from '../src/l5_auth.js';
 import { checkInput, maskPii } from '../src/l6_guardrails.js';
@@ -17,6 +20,16 @@ test('RAG · découpe avec chevauchement', () => {
   const parts = split(Array.from({ length: 100 }, (_, i) => `m${i}`).join(' '), 40, 10);
   assert.equal(parts.length, 3);
   assert.ok(parts[1].startsWith('m30'));
+});
+test('RAG · un document aux fins de ligne Windows est découpé par paragraphe', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nova-rag-'));
+  const file = path.join(dir, 'doc.md');
+  fs.writeFileSync(file, '---\r\ntitle: Test\r\nroles: public\r\n---\r\nPremier paragraphe.\r\n\r\nSecond paragraphe.\r\n');
+  try {
+    assert.deepEqual(split(parseDoc(file).body), ['Premier paragraphe.', 'Second paragraphe.']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 test('RAG · trouve la politique de retours', () => {
   assert.equal(STORE.search('remboursement produit abîmé', DOC_ACCESS.customer)[0].chunk.docId, 'politique_retours');
@@ -53,6 +66,23 @@ test('Cache · changer de prompt ou de couches invalide la réponse', () => {
   assert.equal(c.get(c.key('Délais de livraison ?', 'customer', 'amine', 'v2|')), null);
   assert.equal(c.get(c.key('Délais de livraison ?', 'customer', 'amine', 'v1|prompt')), null);
 });
+test('Cache · modifier le contenu du prompt sans changer sa version invalide aussi la réponse', async () => {
+  const file = path.join(PROMPTS, 'system_vtmp-test-cache.md'); // version jetable, supprimée à la fin
+  try {
+    fs.copyFileSync(path.join(PROMPTS, 'system_v1.md'), file);
+    await withMCP(async (mcp) => {
+      const cache = new ResponseCache();
+      const ask = () => new Agent({ llm: new MockLLM(), mcp, store: STORE, cache, promptVersion: 'vtmp-test-cache' })
+        .ask('sarah', 'Quelle est la durée de la garantie ?');
+      assert.equal((await ask()).status, 'ok');
+      assert.equal((await ask()).status, 'cached'); // même prompt : le cache sert la réponse
+      fs.appendFileSync(file, '\n- Une règle de plus.\n');
+      assert.equal((await ask()).status, 'ok'); // prompt modifié : la réponse est recalculée
+    });
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+});
 test('Routeur · petit / grand modèle', () => {
   assert.equal(route('La livraison est-elle gratuite ?').model, MODEL_SMALL);
   assert.equal(route("Pourquoi mon produit abîmé n'est pas remboursé ?").model, MODEL_BIG);
@@ -60,6 +90,17 @@ test('Routeur · petit / grand modèle', () => {
 test("Bout en bout · un client ne voit pas la commande d'un autre", async () => {
   const r = await withMCP((mcp) => new Agent({ llm: new MockLLM(), mcp, store: STORE }).ask('amine', 'Où en est la commande A900 ?'));
   assert.match(r.answer, /introuvable/);
+});
+test('Outils · get_salary accepte un identifiant ou un prénom, les droits passent avant', async () => {
+  await withMCP(async (mcp) => {
+    const rh = issueToken('nadia');
+    assert.equal((await mcp.call('get_salary', { employee_id: 'E01' }, rh)).salary, 58000);
+    assert.equal((await mcp.call('get_salary', { employee_id: 'Karim' }, rh)).salary, 58000); // ce qu'un vrai modèle sait : le prénom
+    assert.equal((await mcp.call('get_salary', { employee_id: 'Karim, le manager' }, rh)).salary, 58000);
+    assert.equal((await mcp.call('get_salary', { employee_id: 'lina' }, rh)).salary, 34000);
+    assert.match((await mcp.call('get_salary', { employee_id: 'Bertrand' }, rh)).error, /introuvable/);
+    assert.match((await mcp.call('get_salary', { employee_id: 'Karim' }, issueToken('lina'))).error, /accès refusé/);
+  });
 });
 test('Bout en bout · le modèle ne peut pas forger un jeton', async () => {
   const data = await withMCP(async (mcp) => {

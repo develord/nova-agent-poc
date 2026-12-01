@@ -9,6 +9,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod';
 import { DATA, REFUND_AUTO_LIMIT } from './config.js';
+import { normalize } from './l3_rag.js';
 import { canCall, verifyToken } from './l5_auth.js';
 
 const DB = JSON.parse(fs.readFileSync(`${DATA}/db.json`, 'utf8'));
@@ -82,7 +83,17 @@ tool('notify_team', "Poste un message dans un canal de l'équipe (ex. #support).
     return { status: 'envoye', channel };
   });
 
-tool('get_salary', "Donne le salaire annuel brut d'un employé (réservé aux RH).",
-  { employee_id: z.string() }, ({ employee_id }) => DB.employees[employee_id.toUpperCase()] ?? { error: 'employé introuvable' });
+/** Un vrai modèle ne connaît que le nom donné par l'utilisateur : on accepte l'identifiant
+ *  (E01) ou le prénom, à condition qu'il désigne un seul employé. */
+function findEmployee(ref) {
+  const byId = DB.employees[ref.trim().toUpperCase()];
+  if (byId) return byId;
+  const words = new Set(normalize(ref).match(/[a-z0-9]+/g) ?? []);
+  const matches = Object.values(DB.employees).filter((e) => words.has(normalize(e.name).match(/[a-z0-9]+/)[0]));
+  return matches.length === 1 ? matches[0] : null;
+}
+
+tool('get_salary', "Donne le salaire annuel brut d'un employé (réservé aux RH). employee_id : son identifiant (E01) ou son prénom.",
+  { employee_id: z.string() }, ({ employee_id }) => findEmployee(employee_id) ?? { error: 'employé introuvable' });
 
 await server.connect(new StdioServerTransport());

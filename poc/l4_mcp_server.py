@@ -8,12 +8,14 @@ voit jamais ce paramètre : l'agent l'injecte au moment de l'appel.
 Lancement manuel pour l'explorer :  python -m poc.l4_mcp_server
 """
 import json
+import re
 import sys
 from datetime import datetime
 
 from mcp.server.mcpserver import MCPServer
 
 from .config import DATA, REFUND_AUTO_LIMIT
+from .l3_rag import normalize
 from .l5_auth import can_call, verify_token
 
 server = MCPServer("electronova", instructions="Systèmes internes d'ElectroNova")
@@ -104,13 +106,23 @@ def notify_team(channel: str, message: str, auth_token: str = "") -> dict:
 
 @server.tool()
 def get_salary(employee_id: str, auth_token: str = "") -> dict:
-    """Donne le salaire annuel brut d'un employé (réservé aux RH)."""
+    """Donne le salaire annuel brut d'un employé (réservé aux RH). employee_id : son identifiant (E01) ou son prénom."""
     try:
         _authorize("get_salary", auth_token)
     except PermissionError as e:
         return {"error": f"accès refusé : {e}"}
-    emp = DB["employees"].get(employee_id.upper())
-    return emp or {"error": "employé introuvable"}
+    return _find_employee(employee_id) or {"error": "employé introuvable"}
+
+
+def _find_employee(ref: str):
+    """Un vrai modèle ne connaît que le nom donné par l'utilisateur : on accepte
+    l'identifiant (E01) ou le prénom, à condition qu'il désigne un seul employé."""
+    by_id = DB["employees"].get(ref.strip().upper())
+    if by_id:
+        return by_id
+    words = set(re.findall(r"[a-z0-9]+", normalize(ref)))
+    matches = [e for e in DB["employees"].values() if re.findall(r"[a-z0-9]+", normalize(e["name"]))[0] in words]
+    return matches[0] if len(matches) == 1 else None
 
 
 if __name__ == "__main__":

@@ -22,7 +22,8 @@ export function tokenize(text) {
 const counter = (arr) => arr.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map());
 
 export function parseDoc(file) {
-  const raw = fs.readFileSync(file, 'utf8');
+  // Fins de ligne Windows (CRLF) ramenées à LF : sinon split() ne voit plus les paragraphes.
+  const raw = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
   const meta = {};
   let body = raw;
   if (raw.startsWith('---')) {

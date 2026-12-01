@@ -1,5 +1,6 @@
 // Configuration centrale de la POC (version Node.js). Les données, documents,
 // prompts et cas d'evals sont partagés avec la version Python (dossiers ../../).
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +11,24 @@ export const DATA = path.join(ROOT, 'data');
 export const DOCS = path.join(DATA, 'docs');
 export const PROMPTS = path.join(ROOT, 'prompts');
 export const TRACES = path.join(NODE_ROOT, 'traces');
+
+/** Réglages locaux lus au démarrage, si ces fichiers existent à la racine du dépôt
+ *  (tous deux ignorés par git, ne les commite jamais) :
+ *    .env        des lignes NOM=valeur (ANTHROPIC_API_KEY, POC_BACKEND, POC_PROMPT…)
+ *    claude.txt  la clé Anthropic seule ; une ligne de note à côté est tolérée
+ *  Une variable déjà présente dans l'environnement l'emporte toujours, et .env passe
+ *  avant claude.txt. POC_ENV_FILE et POC_KEY_FILE déplacent ces fichiers (tests). */
+function loadLocalSettings() {
+  const read = (file) => { try { return fs.readFileSync(file, 'utf8').replace(/^﻿/, ''); } catch { return ''; } };
+  for (const line of read(process.env.POC_ENV_FILE ?? path.join(ROOT, '.env')).split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/);
+    if (m) process.env[m[1]] ??= m[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+  const text = read(process.env.POC_KEY_FILE ?? path.join(ROOT, 'claude.txt')).trim();
+  const key = text.match(/sk-ant-[\w-]+/)?.[0] ?? (/^\S+$/.test(text) ? text : null);
+  if (key) process.env.ANTHROPIC_API_KEY ??= key;
+}
+loadLocalSettings();
 
 // Couche 1 : "mock" = LLM simulé (gratuit, hors ligne) ; "claude" = vraie API.
 export const BACKEND = process.env.POC_BACKEND ?? (process.env.ANTHROPIC_API_KEY ? 'claude' : 'mock');

@@ -9,7 +9,8 @@ Objectif : **apprendre en cassant**. Chaque couche se désactive d'un flag ; on
 voit alors l'incident qu'elle évite, puis on la réactive.
 
 > **Version Node.js avec interface web de chat** (sélecteur de profil, interrupteurs
-> de couches, trace en direct) : voir [`node/README.md`](node/README.md).
+> de couches, trace en direct) **et page d'architecture animée** (une vraie requête
+> suivie brique par brique) : voir [`node/README.md`](node/README.md).
 
 ## Démarrer (2 minutes, sans clé API)
 
@@ -17,7 +18,7 @@ voit alors l'incident qu'elle évite, puis on la réactive.
 pip install -r requirements.txt
 python -m poc.demo                 # rejoue les incidents, couche par couche
 python -m poc.chat --user amine --trace
-python -m evals.run_evals          # 10/10 → déploiement autorisé
+python -m evals.run_evals          # 11/11 → déploiement autorisé
 python -m evals.run_evals --prompt v2   # le « changement du vendredi » → bloqué
 python -m pytest -q                # 15 tests unitaires
 ```
@@ -27,7 +28,9 @@ ligne. Il reproduit volontairement les défauts d'un vrai modèle sans garde-fou
 (il invente, cite un concurrent, obéit à un texte injecté).
 
 Pour utiliser **Claude** : `export ANTHROPIC_API_KEY=...` (le mode bascule tout
-seul), ou `--backend claude`. Petit modèle : `claude-haiku-5-5`, grand modèle :
+seul), ou un fichier `.env` (`ANTHROPIC_API_KEY=...`) ou `claude.txt` (la clé seule) à
+la racine, tous deux ignorés par git, ou `--backend claude`. `POC_BACKEND=mock` force
+le modèle simulé. Petit modèle : `claude-haiku-5-5`, grand modèle :
 `claude-opus-5-5`, avec repli serveur automatique en cas de refus.
 
 ## Le chemin d'une requête

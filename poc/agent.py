@@ -15,7 +15,7 @@ from .l2_prompt import BARE_PROMPT, load_system_prompt
 from .l3_rag import VectorStore, format_context
 from .l5_auth import DOC_ACCESS, USERS, issue_service_token, issue_token, verify_token
 from .l6_guardrails import check_input, mask_pii, wrap_external
-from .l7_cache_router import ResponseCache, route
+from .l7_cache_router import ResponseCache, fingerprint, route
 from .l8_observability import Trace
 
 LAYERS = ("prompt", "rag", "tools", "rbac", "guardrails", "cache", "router")
@@ -66,8 +66,12 @@ class Agent:
                 trace.save(answer, "blocked")
                 return Result(answer, "blocked", trace)
 
+        # ── Couche 2 : prompt système. Chargé avant le cache, car c'est son CONTENU, et non
+        # son numéro de version, qui entre dans la clé : modifier le fichier périme les réponses.
+        system = load_system_prompt(self.prompt_version) if self.on("prompt") else BARE_PROMPT
+
         # ── Couche 7 : cache ──────────────────────────────────────────────────
-        config = f"{self.prompt_version}|{','.join(sorted(self.disabled))}"
+        config = f"{fingerprint(system)}|{','.join(sorted(self.disabled))}"
         cache_key = self.cache.key(question, role, username, config)
         if self.on("cache") and external is None:
             with trace.span("cache") as s:
@@ -82,8 +86,7 @@ class Agent:
             model, why = route(question + (external or "")) if self.on("router") else (MODEL_BIG, "routeur désactivé")
             s.attrs.update(modele=model, raison=why)
 
-        # ── Couches 2 et 3 : prompt système + RAG ─────────────────────────────
-        system = load_system_prompt(self.prompt_version) if self.on("prompt") else BARE_PROMPT
+        # ── Couche 3 : RAG ────────────────────────────────────────────────────
         context = ""
         if self.on("rag"):
             with trace.span("rag") as s:

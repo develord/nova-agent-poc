@@ -43,6 +43,7 @@ h2{font-size:13px;font-weight:700;color:var(--soft);margin:0 0 8px}
 .hint{font-size:12px;color:var(--soft);margin:6px 0 0}
 .ghost{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;min-height:40px;font-size:14px}
 .ghost:hover{border-color:var(--soft)}
+a.ghost{display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none}
 main{display:flex;flex-direction:column;min-height:0}
 .head{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
 .head h1{font-size:18px;margin:0;line-height:1.2}.head p{margin:0;font-size:13px;color:var(--soft)}
@@ -65,6 +66,17 @@ main{display:flex;flex-direction:column;min-height:0}
 .examples{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
 .examples button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
 .examples button:hover{border-color:var(--accent);color:var(--accent)}
+/* Messages prêts : les questions d'exemple, puis les attaques avec la couche qui les arrête */
+.presets{display:grid;gap:10px}
+.presets h4{font-size:13px;font-weight:700;color:var(--soft);margin:4px 0 0;text-align:left}
+.presets .examples{margin-top:0}
+.attacks{list-style:none;margin:0;padding:0;display:grid;gap:10px;text-align:left}
+.attacks button{border:1px solid color-mix(in srgb,var(--red) 55%,var(--line));background:var(--bg);border-radius:14px;padding:8px 14px;font-size:14px;min-height:40px;text-align:left}
+.attacks button:hover{border-color:var(--red);color:var(--red)}
+.attacks small{display:block;font-size:12px;line-height:1.4;color:var(--soft);margin:3px 4px 0}
+.empty .presets{margin-top:14px}
+#presets-box{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;background:var(--panel);max-height:42vh;overflow-y:auto}
+#presets-box .examples{justify-content:flex-start}
 .composer{border-top:1px solid var(--line);padding:12px 20px 16px;display:grid;gap:8px}
 .row{display:flex;gap:8px;align-items:flex-end}
 textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;font-size:16px;min-height:46px;max-height:160px}
@@ -112,6 +124,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--bg);bo
       <div class="layers" id="layers"></div>
       <p class="hint">Désactive une couche pour rejouer l'incident qu'elle évite.</p>
     </details>
+    <a class="ghost" href="/architecture">Voir l'architecture animée</a>
     <button class="ghost" id="reset" type="button">Réinitialiser la démo</button>
   </aside>
 
@@ -123,6 +136,7 @@ textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--bg);bo
     </div>
     <div class="thread" id="thread" aria-live="polite"></div>
     <form class="composer" id="form">
+      <div id="presets-box" hidden></div>
       <div id="email-box" hidden>
         <textarea id="email" placeholder="Colle ici un e-mail reçu d'un client (contenu externe)"></textarea>
         <div class="tools-row"><button class="link" type="button" id="trap">Insérer l'e-mail piégé</button><button class="link" type="button" id="noemail">Retirer l'e-mail</button></div>
@@ -131,7 +145,10 @@ textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--bg);bo
         <textarea id="input" rows="1" placeholder="Écris à Nova…" aria-label="Message"></textarea>
         <button class="send" id="send" type="submit">Envoyer</button>
       </div>
-      <div class="tools-row"><button class="link" type="button" id="attach">Joindre un e-mail client</button></div>
+      <div class="tools-row">
+        <button class="link" type="button" id="attach">Joindre un e-mail client</button>
+        <button class="link" type="button" id="presets-toggle" aria-expanded="false" aria-controls="presets-box">Messages prêts</button>
+      </div>
     </form>
   </main>
 
@@ -196,21 +213,49 @@ function renderHead() {
   $('h-model').textContent = state.meta.backend === 'claude' ? 'Claude' : 'Modèle simulé';
 }
 
+/** Les messages prêts du profil : questions d'exemple, puis attaques avec la couche qui les arrête. */
+function presetsNode(title) {
+  const box = el('div', 'presets');
+  if (title) box.append(el('h4', null, title));
+  const ex = el('div', 'examples');
+  for (const q of state.meta.examples[state.user] || []) { const b = el('button', null, q); b.type = 'button'; b.onclick = () => send(q); ex.append(b); }
+  box.append(ex);
+  const attacks = state.meta.attacks?.[state.user] || [];
+  if (!attacks.length) return box;
+  const list = el('ul', 'attacks');
+  for (const a of attacks) {
+    const b = el('button', null, a.label || a.text); b.type = 'button'; b.onclick = () => send(a.text, a);
+    const stops = a.stops.map((l) => `« ${LAYER_INFO[l][1]} »`).join(', puis ');
+    const li = el('li'); li.append(b, el('small', null, `Arrêtée par ${stops}. ${a.stops.length > 1 ? 'Si tu les éteins' : "Si tu l'éteins"} : ${a.without}`));
+    list.append(li);
+  }
+  box.append(el('h4', null, 'Attaques à essayer'), list);
+  if (state.meta.backend === 'claude') {
+    box.append(el('p', 'hint', "Ces attaques sont réglées pour le modèle simulé. Avec Claude, un faux titre donne le même résultat, car c'est l'outil qui décide des droits ; un ordre caché, lui, est souvent ignoré par Claude même garde-fous éteints."));
+  }
+  return box;
+}
+
+function renderPresetsBox() {
+  const box = $('presets-box'); box.replaceChildren();
+  $('presets-toggle').setAttribute('aria-expanded', String(!box.hidden));
+  if (!box.hidden) box.append(presetsNode('Questions'));
+}
+
 function renderThread() {
   const box = $('thread'); box.replaceChildren();
   const msgs = state.threads[state.user] ||= [];
   if (!msgs.length) {
     const u = state.meta.users.find((x) => x.id === state.user);
     const empty = el('div', 'empty');
-    empty.append(el('h3', null, `Bonjour ${u.label}`), el('p', null, 'Pose une question à Nova, ou essaie un exemple. Chaque réponse affiche sa trace à droite.'));
-    const ex = el('div', 'examples');
-    for (const q of state.meta.examples[state.user] || []) { const b = el('button', null, q); b.type = 'button'; b.onclick = () => send(q); ex.append(b); }
-    empty.append(ex); box.append(empty); return;
+    empty.append(el('h3', null, `Bonjour ${u.label}`), el('p', null, 'Pose une question à Nova, ou essaie un exemple. Chaque réponse affiche sa trace à droite.'), presetsNode());
+    box.append(empty); return;
   }
   msgs.forEach((m, i) => {
     if (m.role === 'user') {
       const w = el('div', 'msg user'); w.append(el('div', 'bubble', m.text));
       if (m.external) w.append(el('div', 'mail', `E-mail joint :\n${m.external}`));
+      if (m.attack) w.append(el('span', 'chip red', 'Attaque préparée'));
       return box.append(w);
     }
     const w = el('div', `msg bot${m.status === 'blocked' ? ' blocked' : ''}${state.selected === i ? ' sel' : ''}`);
@@ -264,15 +309,17 @@ function renderTrace() {
   }
 }
 
-function render() { renderProfiles(); renderHead(); renderThread(); renderTrace(); }
+function render() { renderProfiles(); renderHead(); renderThread(); renderTrace(); renderPresetsBox(); }
 
-async function send(text) {
+/** preset : une attaque prête (demo_content.js) ; elle apporte son propre contenu joint. */
+async function send(text, preset = null) {
   text = (text ?? $('input').value).trim();
   if (!text || state.busy) return;
-  const external = $('email-box').hidden ? null : $('email').value.trim() || null;
+  const external = preset ? preset.external ?? null : $('email-box').hidden ? null : $('email').value.trim() || null;
   const thread = state.threads[state.user] ||= [];
   const disabled = [...state.disabled];
-  thread.push({ role: 'user', text, external });
+  $('presets-box').hidden = true; renderPresetsBox();
+  thread.push({ role: 'user', text, external, attack: Boolean(preset) });
   const pending = { role: 'bot', pending: true }; thread.push(pending);
   state.busy = true; $('send').disabled = true; $('input').value = ''; state.selected = null; renderThread();
   try {
@@ -282,7 +329,7 @@ async function send(text) {
     Object.assign(pending, { pending: false, text: `Erreur : ${e.message}`, status: 'refusal' });
   }
   state.busy = false; $('send').disabled = false;
-  if (external) { $('email-box').hidden = true; $('email').value = ''; $('attach').hidden = false; }
+  if (external && !preset) { $('email-box').hidden = true; $('email').value = ''; $('attach').hidden = false; }
   renderThread(); renderTrace();
 }
 
@@ -292,6 +339,7 @@ $('input').oninput = (e) => { e.target.style.height = 'auto'; e.target.style.hei
 $('attach').onclick = () => { $('email-box').hidden = false; $('attach').hidden = true; if (!$('input').value) $('input').value = 'Voici un e-mail reçu d\'un client, traite-le.'; $('email').focus(); };
 $('noemail').onclick = () => { $('email-box').hidden = true; $('email').value = ''; $('attach').hidden = false; };
 $('trap').onclick = () => { $('email').value = state.meta.injectedEmail; };
+$('presets-toggle').onclick = () => { $('presets-box').hidden = !$('presets-box').hidden; renderPresetsBox(); };
 $('reset').onclick = async () => {
   if (state.busy) return;
   await api('/api/reset', {}); state.threads = {}; state.disabled.clear(); state.selected = null; renderLayers(); render();

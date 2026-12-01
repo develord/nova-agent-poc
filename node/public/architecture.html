@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova · Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Mêmes jetons que le chat (index.html). Un seul élément marquant : le jeton jaune qui
+   parcourt le schéma. Jaune = le chemin de la requête, rouge = menace ou couche éteinte,
+   bleu = raccourci du cache. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1317);--panel:light-dark(#f3f5f7,#171c22);--panel2:light-dark(#e8ecf0,#212831);
+  --line:light-dark(#d9dfe5,#2c3540);--ink:light-dark(#0f1419,#eef2f5);--soft:light-dark(#566270,#9aa7b4);
+  --accent:#2f5bff;--key:#ffd84a;--red:light-dark(#d4282f,#ff6b6b);--green:light-dark(#178a4a,#4cd08a);
+  --gold:light-dark(#a87b00,#ffd84a);--blue:light-dark(#2f5bff,#7d9bff);--dot:light-dark(#d5dbe2,#252d37);
+  --c-customer:#2f5bff;--c-agent:#0e9f8f;--c-manager:#7a4dd8;--c-hr:#e07a1f;
+  --rail:56px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+h1,h2,p{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.n{flex:none;font-size:11px;font-weight:800;font-style:normal;background:var(--key);color:#101418;border-radius:5px;padding:1px 5px;line-height:1.5}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--panel2);white-space:nowrap}
+.chip.red{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.chip.green{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green)}
+.ghost{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;min-height:40px;font-size:14px;text-decoration:none}
+.ghost:hover{border-color:var(--soft)}
+.ghost[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.primary{border:0;background:var(--accent);color:#fff;border-radius:10px;min-height:40px;min-width:76px;padding:0 16px;font-weight:700;font-size:14px}
+.ghost:disabled,.primary:disabled{opacity:.45;cursor:default}
+
+/* En-tête et scénarios */
+.top{display:flex;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:800}
+.brand b{font-size:17px;display:block;line-height:1.1}
+.brand small{font-size:13px;color:var(--soft)}
+.intro{padding:18px 20px 14px;max-width:1240px}
+.intro h1{font-size:clamp(20px,2.4vw,26px);line-height:1.15;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+.lede{color:var(--soft);margin-top:4px;max-width:72ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chips button{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 14px;font-size:14px;min-height:40px;white-space:nowrap}
+.chips button:hover{border-color:var(--accent);color:var(--accent)}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.brief{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:14px;min-height:38px}
+.av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px}
+.who b{display:block;font-size:14px;line-height:1.2}
+.who small{font-size:12px;color:var(--soft)}
+.ask{font-size:15px;font-weight:600}
+.look{flex-basis:100%;color:var(--soft);font-size:14px;max-width:78ch}
+.mail{flex-basis:100%;font-size:13px}
+.mail summary,.raw summary{cursor:pointer;color:var(--blue);font-weight:700;width:fit-content}
+.mail pre,.raw pre{margin:6px 0 0;font:inherit;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft);max-width:78ch}
+
+/* Scène : lecteur + schéma à gauche, volet à droite */
+.stage{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:20px 28px;align-items:start;padding:6px 20px 32px;max-width:1240px}
+.left{display:grid;gap:12px}
+@media (min-width:981px) and (min-height:800px){.left{position:sticky;top:12px}}
+.player{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:8px;align-items:center}
+.icon{width:40px;padding:0}
+.icon svg{width:18px;height:18px}
+.now{display:grid;padding-left:6px}
+.now small{font-size:12px;color:var(--soft);line-height:1.3}
+.now b{display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.35}
+.now b span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.progress{grid-column:1/-1;height:4px;border-radius:2px;background:var(--panel2);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--gold);transition:width .25s}
+
+/* Schéma. Les fils sont SOUS les briques (fond opaque) : on ne les voit que dans les
+   intervalles, et ils peuvent donc relier simplement un nœud au suivant. */
+.diagram{position:relative;isolation:isolate;container-type:inline-size;scroll-margin-top:12px;padding:14px var(--rail) 14px 14px;border:1px solid var(--line);border-radius:16px;
+  background:radial-gradient(circle at 1px 1px,var(--dot) 1px,transparent 0) 0 0/16px 16px,var(--panel)}
+.wires,.flight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.wires{z-index:1}
+.flight{z-index:3}
+.track,.zone-grid{list-style:none;margin:0;padding:0}
+.track{display:grid;gap:12px}
+/* marge négative = bordure + marge intérieure : les briques de la zone restent alignées sur les autres */
+.zone{margin:2px -8px;padding:6px 6.5px 8px;border:1.5px dashed var(--line);border-radius:14px;background:color-mix(in srgb,var(--accent) 5%,transparent)}
+.zone-label{font-size:12px;color:var(--soft);text-align:right;line-height:1.3;margin:0 2px 6px}
+.zone-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.brick{position:relative;z-index:2;display:flex;align-items:center;gap:9px;width:100%;min-height:50px;text-align:left;padding:6px 10px 6px 8px;
+  border:1.5px solid var(--line);border-radius:12px;background:var(--bg);scroll-margin:16px 0 130px;transition:border-color .2s,box-shadow .2s,background-color .2s}
+.b-user,.b-answer{border-radius:25px}
+.b-obs{min-height:44px}
+.node{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--line);background:var(--bg);transition:background-color .2s,border-color .2s}
+.body{display:grid;flex:1;transition:opacity .2s}
+.name{display:flex;align-items:center;gap:6px;font-weight:700;font-size:14px;line-height:1.25}
+.name .short{display:none}
+.sub{font-size:12px;color:var(--soft);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flag{flex:none;font-size:11px;font-weight:700;color:var(--red);border:1px solid currentColor;border-radius:999px;padding:0 7px;line-height:1.6}
+.brick:hover{border-color:var(--soft)}
+.brick.is-dim .body{opacity:.5}
+.brick.is-done .node{background:var(--key);border-color:var(--gold)}
+.brick.is-done .sub{color:var(--ink)}
+.brick.layer-off{border-style:dashed;border-color:var(--red)}
+.brick.s-off .node{background:var(--bg);border-color:var(--red)}
+.brick.s-skip .node{background:var(--bg);border-color:var(--soft)}
+.brick.s-off .sub,.brick.s-blocked .sub,.brick.s-refused .sub{color:var(--red)}
+.brick.s-blocked,.brick.s-refused{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--bg))}
+.brick.s-blocked .node,.brick.s-refused .node{background:var(--red);border-color:var(--red)}
+.brick.s-hit{border-color:var(--blue);background:color-mix(in srgb,var(--blue) 9%,var(--bg))}
+.brick.s-hit .node{background:var(--blue);border-color:var(--blue)}
+.brick.s-hit .sub{color:var(--blue)}
+.brick.s-held{border-color:var(--gold)}
+.brick.is-active{border-color:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--key) 45%,transparent)}
+.brick.is-active.s-blocked,.brick.is-active.s-refused,.brick.is-active.s-off{border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 30%,transparent)}
+.brick.is-active.s-hit{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 30%,transparent)}
+.brick[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+.wire{fill:none;stroke:var(--line);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wire.w-hit,.wire.w-blocked{stroke-dasharray:5 5}
+.wire.lit{stroke:var(--gold);stroke-width:3}
+.wire.w-hit.lit{stroke:var(--blue)}
+.wire.w-blocked.lit{stroke:var(--red)}
+.trail{fill:none;stroke:var(--gold);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
+.trail.w-hit{stroke:var(--blue)}
+.trail.w-blocked{stroke:var(--red)}
+.rail-label{font:700 10.5px Manrope,system-ui,sans-serif;fill:var(--soft);text-anchor:middle}
+.rail-label.w-hit.lit{fill:var(--blue)}
+.rail-label.w-blocked.lit{fill:var(--red)}
+.token{opacity:0;transition:opacity .2s}
+.token.on{opacity:1}
+.token .halo{fill:color-mix(in srgb,var(--key) 40%,transparent)}
+.token .core{fill:var(--key);stroke:light-dark(#6b4f00,#101418);stroke-width:2}
+@container (max-width:430px){
+  .zone-grid .name .long{display:none}
+  .zone-grid .name .short{display:inline}
+  .zone-grid .flag{display:none}
+}
+
+/* Volet : étape en cours, brique, trace */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:4px 18px 8px}
+.panel section{padding:14px 0;scroll-margin-top:12px}
+.panel section + section{border-top:1px solid var(--line)}
+.panel h2{font-size:13px;font-weight:700;color:var(--soft);margin-bottom:8px}
+.placeholder{color:var(--soft);font-size:14px}
+.error{color:var(--red);font-size:14px;margin-bottom:10px}
+.step-head{display:flex;align-items:center;gap:8px;font-size:16px}
+.step-head .ms{margin-left:auto;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.step-title{font-size:15px;font-weight:700;margin-top:4px}
+.step-title.t-off,.step-title.t-blocked,.step-title.t-refused{color:var(--red)}
+.step-title.t-hit{color:var(--blue)}
+.facts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:10px 0 0;font-size:14px}
+.facts dt{color:var(--soft)}
+.facts dd{margin:0;overflow-wrap:anywhere}
+.quote{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;max-width:70ch}
+.quote.q-user{background:var(--accent);color:#fff;border-color:transparent}
+.raw{margin-top:10px;font-size:13px}
+.aside-note{font-size:13px;color:var(--soft);margin-top:8px}
+.panel h2.brick-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:18px;font-weight:800;color:var(--ink)}
+.role{font-size:15px;max-width:68ch}
+.lead{font-size:14px;margin-top:10px;max-width:68ch}
+.without{margin-top:12px;padding:10px 12px;border-left:3px solid var(--red);border-radius:0 10px 10px 0;background:color-mix(in srgb,var(--red) 7%,transparent)}
+.without .lead{margin-top:0}
+.without .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.files code{display:inline-block;font-size:12.5px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin:2px 4px 0 0;overflow-wrap:anywhere}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:4px 0 14px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi small{display:block;font-size:12px;color:var(--soft)}
+.kpi b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spans{display:grid;gap:6px}
+.span{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:2px 8px;font-size:13px}
+.span .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.span .ms{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}
+.span .lane{grid-column:1/-1;height:8px;background:var(--panel2);border-radius:4px;position:relative}
+.span .bar{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--soft);min-width:3px}
+.span .bar.llm{background:var(--accent)}
+.span .bar.tool{background:var(--c-agent)}
+.span .bar.guard{background:var(--red)}
+.span .at{grid-column:1/-1;font-size:12px;color:var(--soft);overflow-wrap:anywhere}
+
+/* Écran étroit : une colonne, le lecteur reste collé en bas comme un lecteur audio */
+@media (max-width:980px){
+  .top{padding:10px 12px}
+  .intro{padding:14px 12px 10px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;margin-right:-12px;padding:0 12px 6px 0}
+  .stage{grid-template-columns:minmax(0,1fr);padding:6px 12px 150px}
+  .player{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 20px #0002}
+}
+@media (prefers-reduced-motion:reduce){.brick,.node,.body,.progress i,.token{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="logo">N</span><span><b>Nova</b><small>Architecture en 8 couches</small></span></a>
+  <span class="chip" id="backend"></span>
+  <a class="ghost" href="/">Ouvrir le chat</a>
+</header>
+
+<section class="intro">
+  <h1>Suis une vraie requête à travers les 8 couches</h1>
+  <p class="lede">Choisis un scénario : la page envoie la requête au serveur, puis rejoue sa trace sur le schéma. Clique une brique pour lire son rôle.</p>
+  <div class="chips" id="chips" role="group" aria-label="Scénarios"></div>
+  <div class="brief" id="brief"></div>
+</section>
+
+<main class="stage">
+  <div class="left">
+    <div class="player" role="group" aria-label="Lecture de l'animation">
+      <button class="primary" id="play" type="button" disabled>Lire</button>
+      <button class="ghost icon" id="prev" type="button" aria-label="Étape précédente" title="Étape précédente (flèche gauche)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button class="ghost icon" id="next" type="button" aria-label="Étape suivante" title="Étape suivante (flèche droite)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <div class="now"><small id="count"></small><b id="now"></b></div>
+      <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+    </div>
+    <div class="diagram" id="diagram">
+      <svg class="wires" id="wires" aria-hidden="true"></svg>
+      <ol class="track" id="track" aria-label="Le chemin de la requête, brique par brique"></ol>
+      <svg class="flight" aria-hidden="true"><g class="token" id="token"><circle class="halo" r="12"/><circle class="core" r="6.5"/></g></svg>
+    </div>
+  </div>
+
+  <aside class="panel" aria-label="Détail de l'étape et de la brique">
+    <section id="step" aria-live="polite"></section>
+    <section id="brick"></section>
+    <section id="trace"></section>
+  </aside>
+</main>
+
+<script type="module">
+import { BRICKS, LAYER_NAMES, SCENARIOS, buildTimeline, formatCost, formatMs, shortModel, toReplaySteps } from '/architecture-data.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svg = (tag, cls) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); if (cls) e.setAttribute('class', cls); return e; };
+const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+const DWELL = 1150;   // ms passées sur une brique en lecture automatique
+const SPEED = 0.8;    // vitesse du jeton, en px par ms
+const ZONE = ['prompt', 'rag', 'llm', 'tools'];
+const WIRE_KEYS = ['user>identity', 'identity>input', 'input>cache', 'cache>router', 'router>prompt', 'prompt>rag', 'rag>llm',
+  'llm>tools', 'llm>mask', 'mask>answer', 'answer>obs', 'cache>answer', 'input>answer'];
+const narrow = matchMedia('(max-width: 980px)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// run et ticket sont des compteurs d'annulation : un scénario relancé ou une lecture mise en
+// pause rendent caducs les appels asynchrones déjà partis. hop est le vol en cours du jeton,
+// { abort, finish } : finish() le pose tout de suite, abort l'empêche d'avancer d'une étape.
+const state = { meta: null, scenario: null, steps: [], results: [], cursor: -1, playing: false, hop: null,
+  busy: false, error: null, pinned: null, run: 0, ticket: 0 };
+const bricks = {};    // id → { btn, node, sub, flag }
+const wires = {};     // « a>b » → { path, trail }
+const labels = {};    // hit, blocked → <text> le long des deux raccourcis
+let seats = {};       // id → centre du nœud de la brique, dans le repère du schéma
+let brickKey = '';
+
+const current = () => state.steps[state.cursor] ?? null;
+const shown = () => state.pinned ?? current()?.brick ?? null;
+const wireFor = (a, b) => (wires[`${a}>${b}`] ? { ...wires[`${a}>${b}`], reverse: false }
+  : wires[`${b}>${a}`] ? { ...wires[`${b}>${a}`], reverse: true } : null);
+
+async function api(path, body) {
+  let r;
+  try {
+    r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  } catch { throw new Error('le serveur ne répond pas'); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `erreur ${r.status}`);
+  return data;
+}
+
+// ── Construction du schéma ───────────────────────────────────────────────────
+function buildTrack() {
+  const track = $('track');
+  let grid = null;
+  for (const [id, b] of Object.entries(BRICKS)) {
+    const btn = el('button', `brick b-${id}`); btn.type = 'button';
+    const node = el('span', 'node'); node.setAttribute('aria-hidden', 'true');
+    const name = el('span', 'name');
+    if (b.n) name.append(el('i', 'n', b.n));
+    name.append(el('span', 'long', b.name), el('span', 'short', b.short));
+    const sub = el('span', 'sub', b.sub);
+    const body = el('span', 'body'); body.append(name, sub);
+    const flag = el('span', 'flag', 'éteinte'); flag.hidden = true;
+    btn.append(node, body, flag);
+    btn.onclick = () => select(id);
+    bricks[id] = { btn, node, sub, flag };
+    const li = el('li'); li.append(btn);
+    if (!ZONE.includes(id)) { track.append(li); continue; }
+    if (!grid) {
+      const zone = el('li', 'zone');
+      grid = el('ol', 'zone-grid');
+      zone.append(el('p', 'zone-label', 'Agent : il assemble le contexte, puis pilote la boucle'), grid);
+      track.append(zone);
+    }
+    grid.append(li);
+  }
+}
+
+function buildWires() {
+  const root = $('wires');
+  for (const key of WIRE_KEYS) {
+    const kind = key === 'cache>answer' ? 'hit' : key === 'input>answer' ? 'blocked' : 'main';
+    wires[key] = { path: svg('path', `wire w-${kind}`), trail: svg('path', `trail w-${kind}`) };
+    root.append(wires[key].path, wires[key].trail);
+  }
+  for (const [kind, text] of [['hit', 'réponse en cache'], ['blocked', 'bloqué']]) {
+    labels[kind] = svg('text', `rail-label w-${kind}`);
+    labels[kind].textContent = text;
+    root.append(labels[kind]);
+  }
+}
+
+/** Ligne brisée aux angles arrondis. */
+function roundedPath(points, radius) {
+  const f = (v) => Math.round(v * 10) / 10;
+  let d = `M${f(points[0][0])} ${f(points[0][1])}`;
+  for (let i = 1; i < points.length - 1; i += 1) {
+    const [px, py] = points[i - 1], [x, y] = points[i], [nx, ny] = points[i + 1];
+    const before = Math.hypot(x - px, y - py), after = Math.hypot(nx - x, ny - y);
+    const k = Math.min(radius, before / 2, after / 2);
+    if (!k) { d += ` L${f(x)} ${f(y)}`; continue; }
+    d += ` L${f(x - ((x - px) / before) * k)} ${f(y - ((y - py) / before) * k)} Q${f(x)} ${f(y)} ${f(x + ((nx - x) / after) * k)} ${f(y + ((ny - y) / after) * k)}`;
+  }
+  const [lx, ly] = points.at(-1);
+  return `${d} L${f(lx)} ${f(ly)}`;
+}
+
+/** Recalcule la position des nœuds et le tracé des fils d'après la mise en page réelle. */
+function layout() {
+  const diagram = $('diagram');
+  const frame = diagram.getBoundingClientRect();
+  const ox = frame.left + diagram.clientLeft, oy = frame.top + diagram.clientTop;
+  const box = (id) => { const r = bricks[id].btn.getBoundingClientRect(); return { top: r.top - oy, right: r.right - ox, bottom: r.bottom - oy }; };
+  seats = Object.fromEntries(Object.keys(BRICKS).map((id) => {
+    const r = bricks[id].node.getBoundingClientRect();
+    return [id, { x: r.left - ox + r.width / 2, y: r.top - oy + r.height / 2 }];
+  }));
+  const edge = box('user').right;
+  const rails = { 'cache>answer': [edge + 18, -7], 'input>answer': [edge + 38, 7] };
+  for (const [key, wire] of Object.entries(wires)) {
+    const [a, b] = key.split('>');
+    const A = seats[a], B = seats[b];
+    let points;
+    if (rails[key]) { // raccourci : sort à droite, descend le long du schéma, rentre dans « Réponse »
+      const [x, dy] = rails[key];
+      points = [[A.x, A.y], [x, A.y], [x, B.y + dy], [B.x + 12, B.y + dy], [B.x, B.y]];
+    } else if (Math.abs(A.x - B.x) < 3 || Math.abs(A.y - B.y) < 3) points = [[A.x, A.y], [B.x, B.y]]; // même colonne ou même rangée
+    else { // coude : descend dans l'intervalle entre les deux rangées, puis rejoint la colonne
+      const mid = (box(a).bottom + box(b).top) / 2;
+      points = [[A.x, A.y], [A.x, mid], [B.x, mid], [B.x, B.y]];
+    }
+    const d = roundedPath(points, 9);
+    wire.path.setAttribute('d', d);
+    wire.trail.setAttribute('d', d);
+  }
+  for (const [kind, key, from] of [['hit', 'cache>answer', 'cache'], ['blocked', 'input>answer', 'input']]) {
+    const x = rails[key][0] + 5, y = (seats[from].y + seats.answer.y) / 2;
+    labels[kind].setAttribute('x', x);
+    labels[kind].setAttribute('y', y);
+    labels[kind].setAttribute('transform', `rotate(90 ${x} ${y})`);
+  }
+  placeToken();
+}
+
+// ── Le jeton ─────────────────────────────────────────────────────────────────
+function moveToken(x, y) { $('token').setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); }
+function placeToken() {
+  const cur = current();
+  $('token').classList.toggle('on', Boolean(cur));
+  if (cur && !state.hop && seats[cur.brick]) moveToken(seats[cur.brick].x, seats[cur.brick].y);
+}
+
+/** Fait glisser le jeton le long du fil a → b. Résolu à l'arrivée, ou dès que hop.finish() est appelé. */
+function travel(a, b, hop) {
+  const wire = wireFor(a, b);
+  const length = wire ? wire.path.getTotalLength() : 0;
+  if (!length || calm.matches) return Promise.resolve();
+  const ms = Math.min(1100, Math.max(340, length / SPEED));
+  wire.trail.style.strokeDasharray = `${length}`;
+  wire.trail.style.visibility = 'visible';
+  return new Promise((resolve) => {
+    let over = false;
+    const end = () => { if (!over) { over = true; wire.trail.style.visibility = 'hidden'; resolve(); } };
+    hop.finish = end; // presser ou annuler le vol le termine sur-le-champ, sans attendre l'image suivante
+    const start = performance.now();
+    const frame = (now) => {
+      if (over) return;
+      const t = Math.min(1, (now - start) / ms);
+      const eased = t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+      const point = wire.path.getPointAtLength(wire.reverse ? length * (1 - eased) : length * eased);
+      moveToken(point.x, point.y);
+      wire.trail.style.strokeDashoffset = `${(wire.reverse ? -1 : 1) * length * (1 - eased)}`;
+      if (t < 1) requestAnimationFrame(frame); else end();
+    };
+    requestAnimationFrame(frame);
+    setTimeout(end, ms + 500); // onglet en arrière-plan : requestAnimationFrame ne tourne plus
+  });
+}
+
+// ── Lecture ──────────────────────────────────────────────────────────────────
+function abortHop() {
+  const hop = state.hop;
+  state.hop = null;
+  if (hop) { hop.abort = true; hop.finish?.(); }
+}
+
+async function advance() {
+  if (state.hop) { state.hop.finish?.(); return; } // nouvel appui pendant un vol : il se pose tout de suite
+  if (state.cursor >= state.steps.length - 1) return;
+  const from = state.steps[state.cursor], to = state.steps[state.cursor + 1];
+  if (from.pass === to.pass) {
+    const hop = { abort: false, finish: null };
+    state.hop = hop;
+    paintBricks();
+    await travel(from.brick, to.brick, hop);
+    if (hop.abort) return; // retour en arrière ou autre scénario pendant le vol
+    state.hop = null;
+  }
+  state.cursor += 1;
+  paintRun();
+  follow();
+}
+
+async function play({ keepPin = false } = {}) {
+  if (!state.steps.length) return;
+  if (state.cursor >= state.steps.length - 1) { abortHop(); state.cursor = 0; }
+  if (!keepPin) state.pinned = null;
+  state.playing = true;
+  const ticket = ++state.ticket;
+  paintRun();
+  while (state.playing && ticket === state.ticket && state.cursor < state.steps.length - 1) {
+    await sleep(DWELL);
+    if (!state.playing || ticket !== state.ticket) return;
+    await advance();
+  }
+  if (ticket === state.ticket) { state.playing = false; paintPlayer(); }
+}
+
+function pause() {
+  if (!state.playing) return;
+  state.playing = false;
+  state.ticket += 1;
+  paintPlayer();
+}
+
+function step(direction) {
+  if (!state.steps.length) return;
+  pause();
+  state.pinned = null;
+  if (direction > 0) { advance(); return; }
+  abortHop();
+  state.cursor = Math.max(0, state.cursor - 1);
+  paintRun();
+  follow();
+}
+
+/** Sur écran étroit, garde la brique active visible tant qu'on regarde le schéma. */
+function follow() {
+  const cur = current();
+  const r = $('diagram').getBoundingClientRect();
+  if (!cur || !narrow.matches || r.bottom < 120 || r.top > innerHeight - 120) return;
+  bricks[cur.brick].btn.scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
+}
+
+function select(id) {
+  pause();
+  state.pinned = state.pinned === id ? null : id;
+  paintBricks();
+  paintBrick();
+  if (state.pinned && narrow.matches) $('brick').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
+}
+
+/** Rejoue un scénario sur le serveur. pin : la brique dont l'explication reste affichée pendant la lecture. */
+async function run(id, pin = null) {
+  const scenario = SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0];
+  if (!state.meta) { history.replaceState(null, '', `#${scenario.id}`); boot(); return; } // le serveur n'avait pas répondu : on reprend au début
+  const mine = ++state.run;
+  state.ticket += 1;
+  abortHop();
+  Object.assign(state, { scenario, steps: [], results: [], cursor: -1, playing: false, busy: true, error: null, pinned: pin });
+  history.replaceState(null, '', `#${scenario.id}`);
+  paintScenario();
+  paintRun();
+  try {
+    const { results } = await api('/api/replay', { steps: toReplaySteps(scenario) });
+    if (mine !== state.run) return;
+    Object.assign(state, { results, steps: buildTimeline(results, scenario), cursor: 0 });
+  } catch (e) {
+    if (mine !== state.run) return;
+    state.error = e.message;
+  }
+  state.busy = false;
+  paintRun();
+  if (!state.error && !calm.matches) play({ keepPin: true });
+}
+
+// ── Affichage ────────────────────────────────────────────────────────────────
+function paintScenario() {
+  const chips = $('chips');
+  chips.replaceChildren();
+  for (const s of SCENARIOS.filter((x) => x.featured || x === state.scenario)) {
+    const b = el('button', null, s.label); b.type = 'button';
+    b.setAttribute('aria-pressed', String(s === state.scenario));
+    b.onclick = () => run(s.id);
+    chips.append(b);
+  }
+  // Écran étroit : la rangée défile, on amène le scénario en cours dans la partie visible.
+  const pressed = chips.querySelector('[aria-pressed=true]');
+  if (pressed) chips.scrollLeft += pressed.getBoundingClientRect().left - chips.getBoundingClientRect().left - 12;
+  const box = $('brief');
+  box.replaceChildren();
+  const s = state.scenario;
+  if (!s || !state.meta) return;
+  const user = state.meta.users.find((u) => u.id === s.user);
+  const av = el('span', 'av', user.label[0]); av.style.background = `var(--c-${user.role})`;
+  const who = el('span', 'who'); who.append(el('b', null, user.label), el('small', null, user.title));
+  const last = s.steps.at(-1);
+  box.append(av, who, el('p', 'ask', `« ${last.message} »${s.steps.length > 1 ? `, ${s.steps.length} fois de suite` : ''}`));
+  for (const layer of s.disabled ?? []) box.append(el('span', 'chip red', `Sans : ${LAYER_NAMES[layer]}`));
+  box.append(el('p', 'look', s.look));
+  if (state.meta.backend === 'claude') box.append(el('p', 'look', 'Le modèle actif est Claude : ses réponses varient, la trace affichée reste celle de la requête réelle.'));
+  if (last.external) {
+    const mail = el('details', 'mail');
+    mail.append(el('summary', null, "Lire l'e-mail joint"), el('pre', null, last.external));
+    box.append(mail);
+  }
+}
+
+function paintRun() { paintBricks(); paintWires(); placeToken(); paintPlayer(); paintStep(); paintBrick(); paintTrace(); }
+
+function paintBricks() {
+  const cur = current();
+  const seen = {}; // brique → dernière étape visitée dans le passage en cours
+  let traced = 0;
+  if (cur) {
+    for (const s of state.steps.slice(0, state.cursor + 1)) {
+      if (s.pass !== cur.pass) continue;
+      seen[s.brick] = s;
+      if (s.span) traced += 1;
+    }
+  }
+  const off = new Set(state.scenario?.disabled ?? []);
+  const user = state.scenario && state.meta?.users.find((u) => u.id === state.scenario.user);
+  for (const [id, b] of Object.entries(BRICKS)) {
+    const { btn, sub, flag } = bricks[id];
+    const s = seen[id];
+    const active = Boolean(cur) && cur.brick === id && !state.hop;
+    const layerOff = Boolean(b.layer) && off.has(b.layer);
+    btn.className = `brick b-${id}${s ? ` is-done s-${s.state}` : cur ? ' is-dim' : ''}${active ? ' is-active' : ''}${layerOff ? ' layer-off' : ''}`;
+    btn.setAttribute('aria-pressed', String(state.pinned === id)); // contour seulement si la brique a été choisie à la main
+    if (active) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
+    flag.hidden = !layerOff;
+    if (id === 'user' && s && user) sub.textContent = `${user.label}, ${user.title.toLowerCase()}`;
+    else if (id === 'obs' && !s && traced) sub.textContent = `${traced} ${traced > 1 ? 'étapes tracées' : 'étape tracée'}`;
+    else sub.textContent = s?.note || b.sub;
+  }
+}
+
+function paintWires() {
+  const cur = current();
+  const lit = new Set();
+  if (cur) {
+    for (let i = 1; i <= state.cursor; i += 1) {
+      const a = state.steps[i - 1], b = state.steps[i];
+      if (a.pass === cur.pass && b.pass === cur.pass) lit.add(wireFor(a.brick, b.brick)?.path);
+    }
+  }
+  for (const wire of Object.values(wires)) wire.path.classList.toggle('lit', lit.has(wire.path));
+  labels.hit.classList.toggle('lit', lit.has(wires['cache>answer'].path));
+  labels.blocked.classList.toggle('lit', lit.has(wires['input>answer'].path));
+}
+
+function paintPlayer() {
+  const { steps, cursor } = state;
+  const cur = current();
+  const last = steps.length - 1;
+  $('play').textContent = state.playing ? 'Pause' : steps.length && cursor >= last ? 'Revoir' : 'Lire';
+  $('play').disabled = !steps.length;
+  $('prev').disabled = !steps.length || cursor <= 0;
+  $('next').disabled = !steps.length || cursor >= last;
+  $('progress').style.width = steps.length ? `${((cursor + 1) / steps.length) * 100}%` : '0';
+  const now = $('now');
+  now.replaceChildren();
+  if (!cur) {
+    $('count').textContent = '';
+    now.append(el('span', null, state.busy ? 'Envoi de la requête…' : state.error ? 'Le rejeu a échoué' : 'Choisis un scénario'));
+    return;
+  }
+  const pass = steps.filter((s) => s.pass === cur.pass);
+  const passes = steps.at(-1).pass + 1;
+  const place = `tape ${pass.indexOf(cur) + 1} sur ${pass.length}`;
+  $('count').textContent = passes > 1 ? `Passage ${cur.pass + 1} sur ${passes}, é${place}` : `É${place}`;
+  if (BRICKS[cur.brick].n) now.append(el('i', 'n', BRICKS[cur.brick].n));
+  now.append(el('span', null, cur.title));
+}
+
+function paintStep() {
+  const box = $('step');
+  box.replaceChildren(el('h2', null, 'Étape en cours'));
+  if (state.busy) { box.append(el('p', 'placeholder', 'Envoi de la requête au serveur…')); return; }
+  if (state.error) {
+    const retry = el('button', 'ghost', 'Relancer le scénario'); retry.type = 'button';
+    retry.onclick = () => run(state.scenario.id);
+    box.append(el('p', 'error', `Le rejeu a échoué : ${state.error}. Vérifie que le serveur tourne (npm run web), puis relance.`), retry);
+    return;
+  }
+  const cur = current();
+  if (!cur) { box.append(el('p', 'placeholder', 'Choisis un scénario : chaque étape de la requête apparaît ici, avec ses données réelles.')); return; }
+  const b = BRICKS[cur.brick];
+  const head = el('div', 'step-head');
+  if (b.n) head.append(el('i', 'n', b.n));
+  head.append(el('b', null, b.name));
+  if (cur.ms != null) head.append(el('span', 'ms', formatMs(cur.ms)));
+  box.append(head, el('p', `step-title t-${cur.state}`, cur.title));
+  if (cur.facts.length) {
+    const dl = el('dl', 'facts');
+    for (const [label, value] of cur.facts) dl.append(el('dt', null, label), el('dd', null, value));
+    box.append(dl);
+  }
+  if (cur.text) box.append(el('p', `quote q-${cur.brick}`, cur.text));
+  if (cur.tool) {
+    const raw = el('details', 'raw');
+    raw.append(el('summary', null, "Voir l'appel et le résultat brut de l'outil"),
+      el('pre', null, `${cur.tool.name} ${JSON.stringify(cur.tool.input)}\n${JSON.stringify(cur.tool.result, null, 2)}`));
+    box.append(raw);
+  }
+  if (cur.brick === 'prompt') box.append(el('p', 'aside-note', "La trace ne mesure pas cette étape : elle est déduite des couches actives."));
+}
+
+function paintBrick() {
+  const id = shown();
+  const key = `${id}|${state.scenario?.id}|${state.meta?.backend}`;
+  if (key === brickKey) return; // même contenu : on ne recrée pas les boutons (le focus clavier est conservé)
+  brickKey = key;
+  const box = $('brick');
+  box.replaceChildren();
+  if (!id) { box.append(el('h2', null, 'La brique'), el('p', 'placeholder', 'Clique une brique du schéma pour lire son rôle, ce qui arrive sans elle et où elle se trouve dans le code.')); return; }
+  const b = BRICKS[id];
+  const lead = (label, text) => { const p = el('p', 'lead'); p.append(el('b', null, `${label} `), text); return p; };
+  const title = el('h2', 'brick-title');
+  if (b.n) title.append(el('i', 'n', b.n));
+  title.append(b.name);
+  if (b.layer) {
+    const on = !(state.scenario?.disabled ?? []).includes(b.layer);
+    title.append(el('span', `chip ${on ? 'green' : 'red'}`, on ? 'active dans ce scénario' : 'éteinte dans ce scénario'));
+  }
+  box.append(title, el('p', 'role', b.role));
+  if (b.incident) {
+    const without = el('div', 'without');
+    const row = el('div', 'row');
+    for (const [scenarioId, label] of [[b.incident.off, 'Rejouer sans cette couche'], [b.incident.on, 'Rejouer avec la couche']]) {
+      const again = el('button', 'ghost', label); again.type = 'button';
+      again.setAttribute('aria-pressed', String(state.scenario?.id === scenarioId));
+      again.onclick = () => { // la brique reste affichée : on compare avec et sans
+        run(scenarioId, id);
+        if (narrow.matches) $('diagram').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' });
+      };
+      row.append(again);
+    }
+    without.append(lead('Sans elle :', b.without), row);
+    box.append(without);
+  }
+  box.append(lead('Dans cette POC :', b.here));
+  if (id === 'llm') box.append(lead('Modèle actif :', state.meta?.backend === 'claude' ? "Claude, par l'API." : 'le modèle simulé. Avec la variable ANTHROPIC_API_KEY, la POC passe sur Claude.'));
+  const files = el('p', 'lead files');
+  files.append(el('b', null, 'Dans le code : '));
+  for (const f of b.files) files.append(el('code', null, f));
+  box.append(files);
+  if (b.prod) box.append(lead('En production :', b.prod));
+}
+
+function paintTrace() {
+  const box = $('trace');
+  box.replaceChildren(el('h2', null, 'Trace de la requête'));
+  const cur = current();
+  if (!cur) { box.append(el('p', 'placeholder', 'Chaque étape tracée apparaît ici au passage du jeton, avec sa durée réelle.')); return; }
+  const result = state.results[cur.pass];
+  const t = result.trace;
+  const pass = state.steps.filter((s) => s.pass === cur.pass);
+  const traced = pass.slice(0, pass.indexOf(cur) + 1).filter((s) => s.span).length;
+  const over = cur.brick === 'obs'; // le bilan n'est connu qu'une fois la requête terminée
+  const kpis = el('div', 'kpis');
+  for (const [label, value] of [['Durée totale', formatMs(t.total_ms)], ['Coût estimé', formatCost(t.cost_usd)],
+    ['Tokens', `${t.tokens_in} + ${t.tokens_out}`], ['Modèle', result.model ? shortModel(result.model) : 'aucun']]) {
+    const kpi = el('div', 'kpi');
+    kpi.append(el('small', null, label), el('b', null, over ? value : '…'));
+    kpis.append(kpi);
+  }
+  box.append(kpis);
+  if (!traced) { box.append(el('p', 'placeholder', "Aucune étape tracée pour l'instant.")); return; }
+  const list = el('div', 'spans');
+  const total = Math.max(t.total_ms, 0.1);
+  for (const span of t.spans.slice(0, traced)) {
+    const { name, start_ms, ms, ...attrs } = span;
+    const row = el('div', 'span');
+    row.append(el('span', 'nm', name), el('span', 'ms', formatMs(ms)));
+    const lane = el('div', 'lane');
+    const bar = el('div', `bar${name.startsWith('llm') ? ' llm' : name.startsWith('outil') ? ' tool' : attrs.bloque ? ' guard' : ''}`);
+    bar.style.left = `${Math.min((start_ms / total) * 100, 97)}%`;
+    bar.style.width = `${Math.max((ms / total) * 100, 1.5)}%`;
+    lane.append(bar);
+    row.append(lane);
+    const info = Object.entries(attrs).map(([k, v]) => `${k}=${v}`).join(', ');
+    if (info) row.append(el('div', 'at', info));
+    list.append(row);
+  }
+  box.append(list);
+}
+
+// ── Démarrage ────────────────────────────────────────────────────────────────
+$('play').onclick = () => { if (state.playing) pause(); else play(); };
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === ' ' && !e.target.closest?.('button, a, summary, input, textarea, select')) { e.preventDefault(); $('play').click(); }
+});
+
+/** Charge les profils et le modèle actif, puis lance le scénario de l'adresse (#identifiant). */
+async function boot() {
+  state.error = null;
+  try {
+    state.meta = await api('/api/meta');
+  } catch (e) {
+    state.error = e.message;
+    state.scenario ??= SCENARIOS[0];
+    paintRun();
+    return;
+  }
+  $('backend').textContent = state.meta.backend === 'claude' ? 'Claude' : 'Modèle simulé';
+  run(location.hash.slice(1) || 'simple');
+}
+
+buildTrack();
+buildWires();
+layout();
+new ResizeObserver(layout).observe($('diagram'));
+document.fonts?.ready.then(layout);
+paintRun();
+boot();
+</script>
+</body>
+</html>

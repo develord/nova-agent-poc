@@ -2,5 +2,6 @@ __pycache__/
 .pytest_cache/
 traces/*.jsonl
 .env
+claude.txt
 node_modules/
 node/traces/
