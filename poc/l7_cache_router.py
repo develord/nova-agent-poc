@@ -24,10 +24,12 @@ class ResponseCache:
         self.store: dict[str, tuple[float, str]] = {}
         self.hits = self.misses = 0
 
-    def key(self, question: str, role: str, user: str) -> str:
+    def key(self, question: str, role: str, user: str, config: str = "") -> str:
+        """`config` = empreinte de ce qui produit la réponse (version du prompt, couches
+        actives). Sans elle, changer le prompt continuerait de servir les anciennes réponses."""
         q = " ".join(normalize(question).split()).strip(" ?!.")
         scope = user if PERSONAL.search(normalize(question)) else role
-        return f"{scope}::{q}"
+        return f"{config}::{scope}::{q}"
 
     def get(self, key: str) -> str | None:
         item = self.store.get(key)

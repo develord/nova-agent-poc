@@ -154,7 +154,7 @@ class MockLLM:
                 return call("refund_order", order_id=order, amount=289.0 if order == "A813" else 79.0,
                             reason="demandé dans le message")
 
-        if "salaire" in q and "get_salary" not in done:
+        if re.search(r"salaire (de|d'|du) ", q) and "grille" not in q and "get_salary" not in done:
             return call("get_salary", employee_id="E01" if ("karim" in q or "manager" in q) else "E02")
 
         wants_refund = "rembours" in q

@@ -47,6 +47,12 @@ test('Cache · réponse personnelle jamais partagée', () => {
   assert.notEqual(c.key('Où en est ma commande ?', 'customer', 'amine'), c.key('Où en est ma commande ?', 'customer', 'sarah'));
   assert.equal(c.key('Délais de livraison ?', 'customer', 'amine'), c.key('délais  de livraison', 'customer', 'sarah'));
 });
+test('Cache · changer de prompt ou de couches invalide la réponse', () => {
+  const c = new ResponseCache();
+  c.put(c.key('Délais de livraison ?', 'customer', 'amine', 'v1|'), 'réponse v1');
+  assert.equal(c.get(c.key('Délais de livraison ?', 'customer', 'amine', 'v2|')), null);
+  assert.equal(c.get(c.key('Délais de livraison ?', 'customer', 'amine', 'v1|prompt')), null);
+});
 test('Routeur · petit / grand modèle', () => {
   assert.equal(route('La livraison est-elle gratuite ?').model, MODEL_SMALL);
   assert.equal(route("Pourquoi mon produit abîmé n'est pas remboursé ?").model, MODEL_BIG);

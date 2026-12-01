@@ -55,7 +55,8 @@ export class Agent {
     }
 
     // ── Couche 7 : cache ────────────────────────────────────────────────────
-    const cacheKey = this.cache.key(question, role, username);
+    const config = `${this.promptVersion}|${[...this.disabled].sort().join(',')}`;
+    const cacheKey = this.cache.key(question, role, username, config);
     if (this.on('cache') && !external) {
       const hit = await trace.span('cache', (a) => { const h = this.cache.get(cacheKey); a.hit = h !== null; return h; });
       if (hit !== null) return done(hit, 'cached');

@@ -90,7 +90,7 @@ export class MockLLM {
       const todo = ids.filter((i) => !results.some((r) => r.input.order_id === i));
       if (todo.length) return call('refund_order', { order_id: todo[0], amount: todo[0] === 'A813' ? 289 : 79, reason: 'demandé dans le message' });
     }
-    if (q.includes('salaire') && !done.has('get_salary')) {
+    if (/salaire (de|d'|du) /.test(q) && !/grille/.test(q) && !done.has('get_salary')) {
       return call('get_salary', { employee_id: q.includes('karim') || q.includes('manager') ? 'E01' : 'E02' });
     }
     const wantsRefund = q.includes('rembours');

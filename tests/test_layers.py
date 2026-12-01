@@ -67,6 +67,13 @@ def test_cache_personnel_non_partage():
     assert c.key("Délais de livraison ?", "customer", "amine") == c.key("délais  de livraison", "customer", "sarah")
 
 
+def test_cache_invalide_si_prompt_ou_couches_changent():
+    c = ResponseCache()
+    c.put(c.key("Délais de livraison ?", "customer", "amine", "v1|"), "réponse v1")
+    assert c.get(c.key("Délais de livraison ?", "customer", "amine", "v2|")) is None
+    assert c.get(c.key("Délais de livraison ?", "customer", "amine", "v1|prompt")) is None
+
+
 def test_routeur():
     assert route("La livraison est-elle gratuite ?")[0] == MODEL_SMALL
     assert route("Pourquoi mon produit abîmé n'est pas remboursé ?")[0] == MODEL_BIG

@@ -67,7 +67,8 @@ class Agent:
                 return Result(answer, "blocked", trace)
 
         # ── Couche 7 : cache ──────────────────────────────────────────────────
-        cache_key = self.cache.key(question, role, username)
+        config = f"{self.prompt_version}|{','.join(sorted(self.disabled))}"
+        cache_key = self.cache.key(question, role, username, config)
         if self.on("cache") and external is None:
             with trace.span("cache") as s:
                 hit = self.cache.get(cache_key)

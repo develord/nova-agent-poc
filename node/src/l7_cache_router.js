@@ -12,10 +12,12 @@ export class ResponseCache {
   misses = 0;
   constructor(ttlMs = CACHE_TTL_MS) { this.ttlMs = ttlMs; }
 
-  key(question, role, user) {
+  /** `config` = empreinte de ce qui produit la réponse (version du prompt, couches actives).
+   *  Sans elle, changer le prompt continuerait de servir les anciennes réponses. */
+  key(question, role, user, config = '') {
     const q = normalize(question).split(/\s+/).filter(Boolean).join(' ').replace(/^[ ?!.]+|[ ?!.]+$/g, '');
     const scope = PERSONAL.test(normalize(question)) ? user : role;
-    return `${scope}::${q}`;
+    return `${config}::${scope}::${q}`;
   }
 
   get(key) {
