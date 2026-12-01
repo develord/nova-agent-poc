@@ -8,6 +8,9 @@ ouvre des tickets.
 Objectif : **apprendre en cassant**. Chaque couche se désactive d'un flag ; on
 voit alors l'incident qu'elle évite, puis on la réactive.
 
+> **Version Node.js avec interface web de chat** (sélecteur de profil, interrupteurs
+> de couches, trace en direct) : voir [`node/README.md`](node/README.md).
+
 ## Démarrer (2 minutes, sans clé API)
 
 ```bash
@@ -87,6 +90,7 @@ Fais-les dans l'ordre ; chaque exercice a un test ou une eval pour vérifier.
 7. **Cache** — prouve par un test qu'une réponse contenant la commande d'Amine ne peut jamais être servie à Sarah.
 8. **Evals** — passe en `--backend claude` et lance les evals : un vrai modèle ne formule pas comme le simulé. Adapte les critères (ou ajoute un « LLM juge »).
 9. **Mémoire** — l'agent est sans état (une question = une conversation). Ajoute un historique par utilisateur dans `chat.py`, et réfléchis à ce qu'il faut ne **pas** garder (données personnelles).
+10. **Traces** — l'interface web montre le résultat brut des outils (e-mail, téléphone). Masque les données personnelles dans les traces aussi.
 
 ## Ce qui est simplifié (et par quoi le remplacer en production)
 

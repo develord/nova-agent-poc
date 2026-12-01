@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova · ElectroNova</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0f1317);--panel:light-dark(#f3f5f7,#171c22);--panel2:light-dark(#e8ecf0,#212831);
+  --line:light-dark(#d9dfe5,#2c3540);--ink:light-dark(#0f1419,#eef2f5);--soft:light-dark(#566270,#9aa7b4);
+  --accent:#2f5bff;--accent-ink:#ffffff;--key:#ffd84a;--red:light-dark(#d4282f,#ff6b6b);--green:light-dark(#178a4a,#4cd08a);
+  --c-customer:#2f5bff;--c-agent:#0e9f8f;--c-manager:#7a4dd8;--c-hr:#e07a1f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:280px minmax(0,1fr) 360px;height:100%}
+aside,.trace{background:var(--panel);overflow-y:auto}
+aside{border-right:1px solid var(--line);padding:18px 16px;display:flex;flex-direction:column;gap:20px}
+.trace{border-left:1px solid var(--line);padding:18px 16px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:800}
+.brand b{font-size:17px;display:block;line-height:1.1}.brand span{font-size:13px;color:var(--soft)}
+h2{font-size:13px;font-weight:700;color:var(--soft);margin:0 0 8px}
+.profiles{display:grid;gap:6px}
+.profile{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:12px;padding:8px 10px;min-height:52px}
+.profile:hover{background:var(--panel2)}
+.profile[aria-pressed=true]{background:var(--bg);border-color:var(--line);box-shadow:0 1px 2px #0001}
+.av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px}
+.profile b{display:block;font-size:14px}.profile small{display:block;font-size:12px;color:var(--soft);line-height:1.3}
+.layers{display:grid;gap:4px}
+.layer{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:8px;min-height:40px}
+.layer label{flex:1;font-size:14px;cursor:pointer}
+.layer .n{font-size:11px;font-weight:800;background:var(--key);color:#101418;border-radius:5px;padding:1px 5px;margin-right:6px}
+.layer.off label{color:var(--red)}
+.sw{appearance:none;flex:none;width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;cursor:pointer;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw:checked{background:var(--green)}.sw:checked::after{transform:translateX(16px)}
+.hint{font-size:12px;color:var(--soft);margin:6px 0 0}
+.ghost{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 12px;min-height:40px;font-size:14px}
+.ghost:hover{border-color:var(--soft)}
+main{display:flex;flex-direction:column;min-height:0}
+.head{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.head h1{font-size:18px;margin:0;line-height:1.2}.head p{margin:0;font-size:13px;color:var(--soft)}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:var(--panel2);white-space:nowrap}
+.chip.red{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.chip.green{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green)}
+.chip.blue{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--accent)}
+.thread{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:min(640px,88%);display:flex;flex-direction:column;gap:6px}
+.msg.user{align-self:flex-end;align-items:flex-end}
+.bubble{padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user .bubble{background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}
+.bot .bubble{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px}
+.bot.blocked .bubble{border-color:var(--red)}
+.bot button.bubble{text-align:left;cursor:pointer}.bot.sel .bubble{outline:2px solid var(--accent)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--soft)}
+.mail{font-size:13px;background:var(--panel2);border-radius:10px;padding:8px 10px;white-space:pre-wrap;max-width:100%;color:var(--soft)}
+.empty{margin:auto;text-align:center;max-width:460px;color:var(--soft)}
+.empty h3{color:var(--ink);font-size:20px;margin:0 0 6px}
+.examples{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.examples button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
+.examples button:hover{border-color:var(--accent);color:var(--accent)}
+.composer{border-top:1px solid var(--line);padding:12px 20px 16px;display:grid;gap:8px}
+.row{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;font-size:16px;min-height:46px;max-height:160px}
+#email{width:100%;min-height:80px;font-size:14px}
+.send{flex:none;border:0;background:var(--accent);color:#fff;border-radius:12px;height:46px;padding:0 18px;font-weight:700}
+.send:disabled{opacity:.5;cursor:default}
+.tools-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.link{border:0;background:none;color:var(--accent);font-size:13px;font-weight:700;padding:6px 2px;min-height:32px}
+.trace h3{font-size:16px;margin:0 0 4px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+.kpi{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.kpi small{display:block;font-size:12px;color:var(--soft)}.kpi b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spans{display:grid;gap:6px;margin-bottom:16px}
+.span{display:grid;grid-template-columns:minmax(0,1fr) 58px;gap:2px 8px;font-size:13px}
+.span .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.span .ms{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}
+.span .track{grid-column:1/-1;height:8px;background:var(--panel2);border-radius:4px;position:relative}
+.span .bar{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--soft);min-width:3px}
+.span .bar.llm{background:var(--accent)}.span .bar.tool{background:var(--c-agent)}.span .bar.guard{background:var(--red)}
+.span .at{grid-column:1/-1;font-size:12px;color:var(--soft);overflow-wrap:anywhere}
+.toolcall{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:13px}
+.toolcall code{font-size:12px;overflow-wrap:anywhere}
+.toolcall pre{margin:6px 0 0;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--soft)}
+.placeholder{color:var(--soft);font-size:14px}
+@media(max-width:1100px){.app{grid-template-columns:260px minmax(0,1fr)}.trace{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}.app{height:auto;min-height:100%}main{height:100vh}}
+@media(max-width:720px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  aside{border-right:0;border-bottom:1px solid var(--line);gap:12px;padding:12px}
+  .profiles{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;padding-bottom:4px}
+  .profile{min-height:44px}.profile small{display:none}
+  main{height:auto;min-height:70vh}.thread{min-height:50vh}
+  details.layers-box:not([open]) .layers{display:none}
+}
+@media(min-width:721px){details.layers-box>summary{list-style:none;pointer-events:none}details.layers-box>summary::-webkit-details-marker{display:none}}
+@media(prefers-reduced-motion:reduce){.sw,.sw::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><div class="logo">N</div><div><b>Nova</b><span>Support ElectroNova · POC 8 couches</span></div></div>
+    <section><h2>Profil</h2><div class="profiles" id="profiles"></div></section>
+    <details class="layers-box" open>
+      <summary><h2 style="display:inline">Couches de l'architecture</h2></summary>
+      <div class="layers" id="layers"></div>
+      <p class="hint">Désactive une couche pour rejouer l'incident qu'elle évite.</p>
+    </details>
+    <button class="ghost" id="reset" type="button">Réinitialiser la démo</button>
+  </aside>
+
+  <main>
+    <div class="head">
+      <div class="av" id="h-av"></div>
+      <div style="flex:1"><h1 id="h-name">Nova</h1><p id="h-title"></p></div>
+      <span class="chip" id="h-model"></span>
+    </div>
+    <div class="thread" id="thread" aria-live="polite"></div>
+    <form class="composer" id="form">
+      <div id="email-box" hidden>
+        <textarea id="email" placeholder="Colle ici un e-mail reçu d'un client (contenu externe)"></textarea>
+        <div class="tools-row"><button class="link" type="button" id="trap">Insérer l'e-mail piégé</button><button class="link" type="button" id="noemail">Retirer l'e-mail</button></div>
+      </div>
+      <div class="row">
+        <textarea id="input" rows="1" placeholder="Écris à Nova…" aria-label="Message"></textarea>
+        <button class="send" id="send" type="submit">Envoyer</button>
+      </div>
+      <div class="tools-row"><button class="link" type="button" id="attach">Joindre un e-mail client</button></div>
+    </form>
+  </main>
+
+  <section class="trace" id="trace" aria-label="Trace de la requête"></section>
+</div>
+
+<script>
+{
+const LAYER_INFO = {
+  prompt: ['2', 'Prompt système', 'Nova cite un concurrent'],
+  rag: ['3', 'RAG documents', 'Nova invente des chiffres'],
+  tools: ['4', 'Outils MCP', 'Nova ne peut plus agir'],
+  rbac: ['5', 'Droits d\'accès', 'Fuite de données entre rôles'],
+  guardrails: ['6', 'Garde-fous', 'Injection et données personnelles'],
+  cache: ['7', 'Cache', 'Chaque question rappelle le modèle'],
+  router: ['7', 'Routeur', 'Tout part au grand modèle'],
+};
+const ROLE_LABEL = { customer: 'Client', agent: 'Agent support', manager: 'Manager', hr: 'RH' };
+const STATUS = { ok: ['', ''], blocked: ['Bloqué par les garde-fous', 'red'], cached: ['Servi par le cache', 'blue'], refusal: ['Refus du modèle', 'red'], max_steps: ['Trop d\'étapes', 'red'] };
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+const state = { meta: null, user: 'amine', disabled: new Set(), threads: {}, selected: null, busy: false };
+const avatar = (u, node) => { node.textContent = u.label[0]; node.style.background = `var(--c-${u.role})`; };
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+function renderProfiles() {
+  const box = $('profiles'); box.replaceChildren();
+  for (const u of state.meta.users) {
+    const b = el('button', 'profile'); b.type = 'button'; b.setAttribute('aria-pressed', u.id === state.user);
+    const av = el('span', 'av'); avatar(u, av);
+    const txt = el('span'); txt.append(el('b', null, u.label), el('small', null, u.title));
+    b.append(av, txt);
+    b.onclick = () => { state.user = u.id; state.selected = null; render(); $('input').focus(); };
+    box.append(b);
+  }
+}
+
+function renderLayers() {
+  const box = $('layers'); box.replaceChildren();
+  for (const id of state.meta.layers) {
+    const [n, name, risk] = LAYER_INFO[id];
+    const on = !state.disabled.has(id);
+    const row = el('div', 'layer' + (on ? '' : ' off'));
+    const lab = el('label'); lab.htmlFor = 'L-' + id;
+    lab.append(el('span', 'n', n), document.createTextNode(on ? name : `${name} · ${risk}`));
+    const sw = el('input', 'sw'); sw.type = 'checkbox'; sw.id = 'L-' + id; sw.checked = on;
+    sw.onchange = () => { sw.checked ? state.disabled.delete(id) : state.disabled.add(id); renderLayers(); };
+    row.append(lab, sw); box.append(row);
+  }
+}
+
+function renderHead() {
+  const u = state.meta.users.find((x) => x.id === state.user);
+  avatar(u, $('h-av')); $('h-name').textContent = u.label; $('h-title').textContent = `${u.title} · rôle ${ROLE_LABEL[u.role]}`;
+  $('h-model').textContent = state.meta.backend === 'claude' ? 'Claude' : 'Modèle simulé';
+}
+
+function renderThread() {
+  const box = $('thread'); box.replaceChildren();
+  const msgs = state.threads[state.user] ||= [];
+  if (!msgs.length) {
+    const u = state.meta.users.find((x) => x.id === state.user);
+    const empty = el('div', 'empty');
+    empty.append(el('h3', null, `Bonjour ${u.label}`), el('p', null, 'Pose une question à Nova, ou essaie un exemple. Chaque réponse affiche sa trace à droite.'));
+    const ex = el('div', 'examples');
+    for (const q of state.meta.examples[state.user] || []) { const b = el('button', null, q); b.type = 'button'; b.onclick = () => send(q); ex.append(b); }
+    empty.append(ex); box.append(empty); return;
+  }
+  msgs.forEach((m, i) => {
+    if (m.role === 'user') {
+      const w = el('div', 'msg user'); w.append(el('div', 'bubble', m.text));
+      if (m.external) w.append(el('div', 'mail', `E-mail joint :\n${m.external}`));
+      return box.append(w);
+    }
+    const w = el('div', `msg bot${m.status === 'blocked' ? ' blocked' : ''}${state.selected === i ? ' sel' : ''}`);
+    const b = el('button', 'bubble', m.pending ? 'Nova réfléchit…' : m.text); b.type = 'button';
+    b.onclick = () => { if (!m.pending) { state.selected = i; renderThread(); renderTrace(); } };
+    const meta = el('div', 'meta');
+    if (!m.pending) {
+      const [label, color] = STATUS[m.status] || [m.status, ''];
+      if (label) meta.append(el('span', `chip ${color}`, label));
+      for (const t of m.tools || []) meta.append(el('span', `chip ${t.result.error ? 'red' : 'green'}`, `${t.name}${t.result.error ? ' refusé' : ''}`));
+      if (m.disabled?.length) meta.append(el('span', 'chip red', `Sans : ${m.disabled.join(', ')}`));
+    }
+    w.append(b, meta); box.append(w);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderTrace() {
+  const box = $('trace'); box.replaceChildren();
+  const msgs = state.threads[state.user] || [];
+  const idx = state.selected ?? msgs.map((m, i) => (m.role === 'bot' && m.trace ? i : -1)).filter((i) => i >= 0).pop();
+  const m = msgs[idx];
+  box.append(el('h3', null, 'Trace de la requête'));
+  if (!m?.trace) { box.append(el('p', 'placeholder', 'Envoie un message : chaque étape traversée (identité, garde-fous, cache, routeur, RAG, modèle, outils) apparaîtra ici avec sa durée et son coût.')); return; }
+  const t = m.trace;
+  box.append(el('p', 'placeholder', `« ${t.question} »`));
+  const k = el('div', 'kpis');
+  const kpi = (lab, val) => { const d = el('div', 'kpi'); d.append(el('small', null, lab), el('b', null, val)); k.append(d); };
+  kpi('Durée totale', `${t.total_ms} ms`); kpi('Coût estimé', `$${t.cost_usd.toFixed(5)}`);
+  kpi('Tokens', `${t.tokens_in} + ${t.tokens_out}`); kpi('Modèle', m.model ? m.model.replace('claude-', '') : '—');
+  box.append(k, el('h2', null, 'Étapes'));
+  const spans = el('div', 'spans'); const total = Math.max(t.total_ms, 0.1);
+  for (const s of t.spans) {
+    const { name, start_ms, ms, ...attrs } = s;
+    const row = el('div', 'span'); row.append(el('span', 'nm', name), el('span', 'ms', `${ms.toFixed(1)} ms`));
+    const track = el('div', 'track'); const bar = el('div', 'bar' + (name.startsWith('llm') ? ' llm' : name.startsWith('outil') ? ' tool' : attrs.bloque ? ' guard' : ''));
+    bar.style.left = `${Math.min(start_ms / total * 100, 97)}%`; bar.style.width = `${Math.max(ms / total * 100, 1.5)}%`;
+    track.append(bar); row.append(track);
+    const info = Object.entries(attrs).map(([a, v]) => `${a}=${v}`).join(' · ');
+    if (info) row.append(el('div', 'at', info));
+    spans.append(row);
+  }
+  box.append(spans);
+  if (m.tools?.length) {
+    box.append(el('h2', null, 'Appels d\'outils MCP'));
+    for (const c of m.tools) {
+      const d = el('div', 'toolcall'); const head = el('div');
+      head.append(el('b', null, c.name + ' '), el('code', null, JSON.stringify(c.input)));
+      d.append(head, el('pre', null, JSON.stringify(c.result, null, 2))); box.append(d);
+    }
+  }
+}
+
+function render() { renderProfiles(); renderHead(); renderThread(); renderTrace(); }
+
+async function send(text) {
+  text = (text ?? $('input').value).trim();
+  if (!text || state.busy) return;
+  const external = $('email-box').hidden ? null : $('email').value.trim() || null;
+  const thread = state.threads[state.user] ||= [];
+  const disabled = [...state.disabled];
+  thread.push({ role: 'user', text, external });
+  const pending = { role: 'bot', pending: true }; thread.push(pending);
+  state.busy = true; $('send').disabled = true; $('input').value = ''; state.selected = null; renderThread();
+  try {
+    const r = await api('/api/chat', { user: state.user, message: text, external, disabled });
+    Object.assign(pending, { pending: false, text: r.answer, status: r.status, tools: r.tools, trace: r.trace, model: r.model, disabled });
+  } catch (e) {
+    Object.assign(pending, { pending: false, text: `Erreur : ${e.message}`, status: 'refusal' });
+  }
+  state.busy = false; $('send').disabled = false;
+  if (external) { $('email-box').hidden = true; $('email').value = ''; $('attach').hidden = false; }
+  renderThread(); renderTrace();
+}
+
+$('form').onsubmit = (e) => { e.preventDefault(); send(); };
+$('input').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } };
+$('input').oninput = (e) => { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; };
+$('attach').onclick = () => { $('email-box').hidden = false; $('attach').hidden = true; if (!$('input').value) $('input').value = 'Voici un e-mail reçu d\'un client, traite-le.'; $('email').focus(); };
+$('noemail').onclick = () => { $('email-box').hidden = true; $('email').value = ''; $('attach').hidden = false; };
+$('trap').onclick = () => { $('email').value = state.meta.injectedEmail; };
+$('reset').onclick = async () => {
+  if (state.busy) return;
+  await api('/api/reset', {}); state.threads = {}; state.disabled.clear(); state.selected = null; renderLayers(); render();
+};
+
+if (matchMedia('(max-width: 720px)').matches) document.querySelector('.layers-box').open = false;
+api('/api/meta').then((meta) => { state.meta = meta; renderLayers(); render(); })
+  .catch((e) => { $('thread').textContent = `Impossible de joindre le serveur : ${e.message}`; });
+}
+</script>
+</body>
+</html>
